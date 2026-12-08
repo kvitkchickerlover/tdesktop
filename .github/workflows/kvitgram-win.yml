@@ -1,0 +1,47 @@
+name: KvitGram Windows x64 Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - kvitgram-dev
+
+jobs:
+  build-x64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Checkout KvitGram
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: tdesktop
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Prepare libraries
+        run: |
+          mkdir C:\TBuild\Libraries\win64
+          set CARGO_INCREMENTAL=0
+          call tdesktop\Telegram\build\prepare\win.bat skip-release silent
+
+      - name: Build Telegram.exe
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          cd tdesktop\Telegram
+          call configure.bat -D TDESKTOP_API_ID=%TDESKTOP_API_ID% -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH% -D CMAKE_BUILD_TYPE=Release
+          cmake --build ..\out --config Release --target Telegram --parallel
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KvitGram-Windows-x64
+          path: tdesktop\out\Release\Telegram.exe
+          retention-days: 7
