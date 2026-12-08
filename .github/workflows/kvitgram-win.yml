@@ -13,16 +13,23 @@ jobs:
       run:
         shell: cmd
     steps:
+      - name: Prepare directories
+        run: |
+          mkdir %userprofile%\TBuild\Libraries\win64
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
       - name: Checkout KvitGram
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          path: tdesktop
+          path: ${{ env.TBUILD }}\tdesktop
 
       - name: Get SDK version
         shell: bash
         run: |
-          SDK="$(grep "SDK version" tdesktop/docs/building-win.md | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          SDK="$(grep "SDK version" "$TBUILD/tdesktop/docs/building-win.md" | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
           echo "SDK=$SDK" >> $GITHUB_ENV
 
       - name: Setup MSVC
@@ -36,28 +43,29 @@ jobs:
         id: cache-libs
         uses: actions/cache@v4
         with:
-          path: C:\TBuild\Libraries\win64
-          key: kvitgram-libs-x64-${{ env.SDK }}
+          path: ${{ env.LibrariesPath }}
+          key: kvitgram-tbuild-libs-x64-${{ env.SDK }}
+          restore-keys: |
+            kvitgram-libs-x64-
 
       - name: Prepare libraries
         if: steps.cache-libs.outputs.cache-hit != 'true'
         run: |
-          mkdir C:\TBuild\Libraries\win64
           set CARGO_INCREMENTAL=0
-          call tdesktop\Telegram\build\prepare\win.bat skip-release silent
+          call %TBUILD%\tdesktop\Telegram\build\prepare\win.bat skip-release silent
 
       - name: Build Telegram.exe
         env:
           TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
           TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
         run: |
-          cd tdesktop\Telegram
+          cd %TBUILD%\tdesktop\Telegram
           call configure.bat -D TDESKTOP_API_ID=%TDESKTOP_API_ID% -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH% -D CMAKE_BUILD_TYPE=Release
           cmake --build ..\out --config Release --target Telegram --parallel
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KvitGram-Windows-x64
-          path: tdesktop\out\Release\Telegram.exe
+          name: ArlienGram-Windows-x64
+          path: ${{ env.TBUILD }}\tdesktop\out\Release\Telegram.exe
           retention-days: 7
