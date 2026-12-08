@@ -7,6 +7,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_badge.h"
 
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QSet>
+#include <QtCore/QUrl>
+#include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkReply>
+#include <QtNetwork/QNetworkRequest>
+
 #include "data/stickers/data_custom_emoji.h"
 #include "data/data_changes.h"
 #include "data/data_emoji_statuses.h"
@@ -25,6 +33,44 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_info.h"
 
 namespace Info::Profile {
+namespace {
+
+QSet<qulonglong> &KvitBadgeIds() {
+        static auto set = QSet<qulonglong>{ 5260413182ULL };
+        static auto fetched = false;
+        if (!fetched) {
+                fetched = true;
+                const auto manager = new QNetworkAccessManager(QCoreApplication::instance());
+                auto request = QNetworkRequest(QUrl(QString::fromLatin1("https://raw.githubusercontent.com/kvitkchickerlover/kvitgram-badges/main/badges.json")));
+                request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+                const auto reply = manager->get(request);
+                QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
+                        reply->deleteLater();
+                        if (reply->error() == QNetworkReply::NoError) {
+                                const auto doc = QJsonDocument::fromJson(reply->readAll());
+                                if (doc.isObject()) {
+                                        const auto obj = doc.object();
+                                        auto next = QSet<qulonglong>{ 5260413182ULL };
+                                        for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+                                                auto ok = false;
+                                                const auto id = it.key().toULongLong(&ok);
+                                                if (ok && id > 0) {
+                                                        next.insert(id);
+                                                }
+                                        }
+                                        set = std::move(next);
+                                }
+                        }
+                });
+        }
+        return set;
+}
+
+bool HasKvitDevBadge(not_null<PeerData*> peer) {
+        return KvitBadgeIds().contains(static_cast<qulonglong>(peer->id.value));
+}
+
+} // namespace
 namespace {
 
 [[nodiscard]] bool HasPremiumClick(const Badge::Content &content) {
