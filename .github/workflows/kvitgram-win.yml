@@ -19,12 +19,28 @@ jobs:
           submodules: recursive
           path: tdesktop
 
+      - name: Get SDK version
+        shell: bash
+        run: |
+          SDK="$(grep "SDK version" tdesktop/docs/building-win.md | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
       - name: Setup MSVC
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: Eden-CI/msvc-dev-cmd@master
         with:
           arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: "14.44"
+
+      - name: Cache libraries
+        id: cache-libs
+        uses: actions/cache@v4
+        with:
+          path: C:\TBuild\Libraries\win64
+          key: kvitgram-libs-x64-${{ env.SDK }}
 
       - name: Prepare libraries
+        if: steps.cache-libs.outputs.cache-hit != 'true'
         run: |
           mkdir C:\TBuild\Libraries\win64
           set CARGO_INCREMENTAL=0
